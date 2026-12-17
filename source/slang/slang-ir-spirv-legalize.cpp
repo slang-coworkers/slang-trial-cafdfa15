@@ -2344,8 +2344,10 @@ struct SPIRVLegalizationContext : public SourceEmitterBase
             return;
         }
 
-        // Unsupported type, remove the DebugValue.
-        if (!isSimpleDataType(valueType))
+        // Unsupported type, remove the DebugValue. Opaque resource handles are
+        // kept: they have no backing storage, but the emitter can still bind the
+        // loaded handle to the debug variable with a DebugValue.
+        if (!isSimpleDataType(valueType) && !isOpaqueHandleType(valueType))
             inst->removeAndDeallocate();
     }
 
