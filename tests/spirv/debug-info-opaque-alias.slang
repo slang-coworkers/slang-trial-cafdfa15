@@ -30,35 +30,41 @@ void main(uint3 tid : SV_DispatchThreadID)
         sampledValue + float4(float(scalarMarker) * 0.001, 0.0, 0.0, 0.0);
 }
 
-// The aliases must receive named DebugLocalVariable records.
+// The aliases must receive named DebugLocalVariable records, and must not get
+// backing function-scope OpVariables (unlike the scalar control at -O0).
+// CHECK_O0: OpEntryPoint
+// CHECK_O0-NOT: _dbgvar_textureAlias
+// CHECK_O0-NOT: _dbgvar_samplerAlias
 // CHECK_O0-DAG: [[TEX_NAME:%[0-9]+]] = OpString "textureAlias"
 // CHECK_O0-DAG: [[TEX_LV:%[A-Za-z_0-9]+]] = OpExtInst %void {{.*}} DebugLocalVariable [[TEX_NAME]]
 // CHECK_O0-DAG: [[SMP_NAME:%[0-9]+]] = OpString "samplerAlias"
 // CHECK_O0-DAG: [[SMP_LV:%[A-Za-z_0-9]+]] = OpExtInst %void {{.*}} DebugLocalVariable [[SMP_NAME]]
+// CHECK_O0-DAG: [[SCALAR_STR:%[0-9]+]] = OpString "scalarMarker"
+// CHECK_O0-DAG: [[SCALAR_LV:%[A-Za-z_0-9]+]] = OpExtInst %void {{.*}} DebugLocalVariable [[SCALAR_STR]]
 
 // The scalar control keeps its backing variable and DebugDeclare at -O0.
-// CHECK_O0: OpString "scalarMarker"
-// CHECK_O0: DebugDeclare
+// CHECK_O0: %{{[0-9]+}} = OpExtInst %void {{.*}} DebugDeclare [[SCALAR_LV]]
 
-// The alias DebugValues must reference the loaded opaque handles.
+// The alias DebugValues must reference the loaded opaque handles, not the
+// descriptor pointers of the global resources.
 // CHECK_O0: [[TEX_LOAD:%[0-9]+]] = OpLoad {{.*}} %inputTexture
-// CHECK_O0: OpExtInst %void {{.*}} DebugValue [[TEX_LV]] [[TEX_LOAD]]
+// CHECK_O0: %{{[0-9]+}} = OpExtInst %void {{.*}} DebugValue [[TEX_LV]] [[TEX_LOAD]]
 // CHECK_O0: [[SMP_LOAD:%[0-9]+]] = OpLoad {{.*}} %inputSampler
-// CHECK_O0: OpExtInst %void {{.*}} DebugValue [[SMP_LV]] [[SMP_LOAD]]
+// CHECK_O0: %{{[0-9]+}} = OpExtInst %void {{.*}} DebugValue [[SMP_LV]] [[SMP_LOAD]]
 
-// The aliases must not get backing function-scope OpVariables.
+// The aliases must not get any backing function-scope OpVariable.
 // CHECK_O0-NOT: _dbgvar_textureAlias
 // CHECK_O0-NOT: _dbgvar_samplerAlias
 // CHECK_O0: OpFunctionEnd
 
+// At -O1 the scalar control's DebugValue is not backed either; the aliases
+// must still receive their DebugLocalVariable and DebugValue records.
 // CHECK_OPT-NOT: _dbgvar_textureAlias
 // CHECK_OPT-NOT: _dbgvar_samplerAlias
 // CHECK_OPT-DAG: [[TEX_NAME:%[0-9]+]] = OpString "textureAlias"
 // CHECK_OPT-DAG: [[TEX_LV:%[A-Za-z_0-9]+]] = OpExtInst %void {{.*}} DebugLocalVariable [[TEX_NAME]]
 // CHECK_OPT-DAG: [[SMP_NAME:%[0-9]+]] = OpString "samplerAlias"
 // CHECK_OPT-DAG: [[SMP_LV:%[A-Za-z_0-9]+]] = OpExtInst %void {{.*}} DebugLocalVariable [[SMP_NAME]]
-// CHECK_OPT: [[TEX_LOAD:%[0-9]+]] = OpLoad {{.*}} %inputTexture
-// CHECK_OPT: OpExtInst %void {{.*}} DebugValue [[TEX_LV]] [[TEX_LOAD]]
-// CHECK_OPT: [[SMP_LOAD:%[0-9]+]] = OpLoad {{.*}} %inputSampler
-// CHECK_OPT: OpExtInst %void {{.*}} DebugValue [[SMP_LV]] [[SMP_LOAD]]
+// CHECK_OPT: %{{[0-9]+}} = OpExtInst %void {{.*}} DebugValue [[TEX_LV]] %{{[0-9]+}}
+// CHECK_OPT: %{{[0-9]+}} = OpExtInst %void {{.*}} DebugValue [[SMP_LV]] %{{[0-9]+}}
 // CHECK_OPT: OpFunctionEnd

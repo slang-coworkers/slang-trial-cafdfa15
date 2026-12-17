@@ -35,7 +35,11 @@ bool DebugValueStoreContext::isDebuggableType(IRType* type)
             bool structDebuggable = true;
             for (auto field : structType->getFields())
             {
-                if (!isDebuggableType(field->getFieldType()))
+                auto fieldType = field->getFieldType();
+                // A struct with an opaque handle field must not get a debug variable:
+                // a backing function-scope variable of such a type has no valid SPIR-V
+                // representation.
+                if (isOpaqueHandleType(fieldType) || !isDebuggableType(fieldType))
                 {
                     structDebuggable = false;
                     break;
@@ -48,7 +52,10 @@ bool DebugValueStoreContext::isDebuggableType(IRType* type)
     case kIROp_UnsizedArrayType:
         {
             auto arrayType = static_cast<IRArrayTypeBase*>(type);
-            debuggable = isDebuggableType(arrayType->getElementType());
+            auto elementType = arrayType->getElementType();
+            // An array of opaque handles cannot be loaded as a single value, so it
+            // must not get a debug variable either.
+            debuggable = !isOpaqueHandleType(elementType) && isDebuggableType(elementType);
             break;
         }
     case kIROp_HLSLInputPatchType:
@@ -96,6 +103,8 @@ bool DebugValueStoreContext::isDebuggableType(IRType* type)
         }
     default:
         if (as<IRBasicType>(type))
+            debuggable = true;
+        else if (isOpaqueHandleType(type))
             debuggable = true;
         break;
     }

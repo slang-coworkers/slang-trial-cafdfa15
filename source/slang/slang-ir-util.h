@@ -206,6 +206,17 @@ IRType* getMatrixElementType(IRType* type);
 bool isResourceType(IRType* type);
 bool isOpaqueType(IRType* type, IRType** outLeafOpaqueHandleType);
 
+// True if `type` is an opaque resource handle type whose SPIR-V representation is a
+// loaded descriptor value: the texture family (`IRResourceTypeBase`) and the
+// sampler-state family (`IRSamplerStateTypeBase`). This is intentionally narrower
+// than `isOpaqueType`: buffer-like resources (structured/byte-address buffers) are
+// used through their descriptor pointer rather than a loaded value, so debug info
+// for them cannot bind a loaded handle; acceleration structures are excluded only
+// to keep the debug-info change scoped to the reported texture/sampler families.
+// The front-end namesake `isOpaqueHandleType(Type*)` is the broader AST-level
+// counterpart.
+bool isOpaqueHandleType(IRType* type);
+
 // True if `type` (after unwrapping attributed types) is a texture or a sampler-state-family type,
 // i.e. one the `spvBindlessTextureNV` descriptor-handle-to-resource conversion can produce. This is
 // also the set of `DescriptorHandle` element types that are represented as `uint64` under that
